@@ -160,12 +160,29 @@ public sealed class TailwindModifiersGenerator : IIncrementalGenerator
 
         context.RegisterSourceOutput(candidates, static (ctx, modifier) =>
         {
-            string hintName = modifier.FullTypeName.Replace("global::", string.Empty)
-                                  .Replace(".", "_")
-                                  .Replace("+", "_") + ".TailwindModifiers.g.cs";
-
+            string hintName = GetHintName(modifier.FullTypeName);
             ctx.AddSource(hintName, GenerateModifierSource(modifier));
         });
+    }
+
+    private static string GetHintName(string fullTypeName)
+    {
+        const string suffix = ".TailwindModifiers.g.cs";
+        const string qualifier = "global::";
+        int start = fullTypeName.StartsWith(qualifier, StringComparison.Ordinal) ? qualifier.Length : 0;
+        if (fullTypeName.IndexOf(qualifier, start, StringComparison.Ordinal) >= 0)
+            return fullTypeName.Replace(qualifier, string.Empty).Replace('.', '_').Replace('+', '_') + suffix;
+
+        int length = fullTypeName.Length - start;
+        var name = new char[length + suffix.Length];
+        for (int i = 0; i < length; i++)
+        {
+            char c = fullTypeName[start + i];
+            name[i] = c is '.' or '+' ? '_' : c;
+        }
+
+        suffix.CopyTo(0, name, length, suffix.Length);
+        return new string(name);
     }
 
     private static ModifierCandidate? GetModifierCandidate(GeneratorAttributeSyntaxContext context)
